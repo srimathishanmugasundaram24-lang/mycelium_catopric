@@ -10,32 +10,59 @@
   <div id="game-shell">
     <canvas id="gameCanvas"></canvas>
 
-    <div id="hud">
+    <!-- Title / Level Select Screen (Single-Screen Overlay) -->
+    <div id="menu-overlay">
+      <div class="arcade-panel">
+        <div class="arcade-badge">2D ARCADE OPTICS</div>
+        <h1 class="arcade-title">MYCELIUM<br /><span>CATOPTRIC</span></h1>
+        <p class="arcade-subtitle">Bounce bioluminescent beams through the underground fungal grove</p>
+
+        <button id="btn-start" class="arcade-btn primary">▶ START GAME</button>
+
+        <div class="level-select">
+          <button id="btn-lvl1" class="arcade-btn level-btn active" data-level="0">
+            <span class="lvl-num">LEVEL 1</span>
+            <span class="lvl-name">Spore Awakening</span>
+          </button>
+          <button id="btn-lvl2" class="arcade-btn level-btn" data-level="1">
+            <span class="lvl-num">LEVEL 2</span>
+            <span class="lvl-name">Prism Grove</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game Arcade HUD -->
+    <div id="hud" class="hidden">
       <div class="hud-left">
-        <h1 class="title">MYCELIUM CATOPTRIC</h1>
-        <div id="level-info">Level 1: First Reflection</div>
+        <div class="hud-title">MYCELIUM CATOPTRIC</div>
+        <div id="level-info">LEVEL 1 • Spore Awakening</div>
       </div>
       <div class="hud-right">
-        <button id="btn-prev" class="hud-btn" title="Previous Level">◀</button>
+        <button id="btn-menu" class="hud-btn">Menu</button>
         <button id="btn-reset" class="hud-btn" title="Reset Level (R)">Reset</button>
-        <button id="btn-next" class="hud-btn" title="Next Level">▶</button>
         <button id="btn-sound" class="hud-btn" title="Toggle Sound">🔊</button>
       </div>
     </div>
 
-    <div id="instructions">
-      <span><strong>Click</strong> mirror to rotate 45°</span>
+    <div id="instructions" class="hidden">
+      <span><strong>Click</strong> mirror to rotate +45°</span>
       <span>•</span>
-      <span><strong>Right-Click / Shift+Click</strong> to rotate -45°</span>
+      <span><strong>Right-Click / Shift+Click</strong> -45°</span>
       <span>•</span>
-      <span><strong>R</strong> to reset</span>
+      <span><strong>R</strong> Reset</span>
     </div>
 
+    <!-- Win Banner -->
     <div id="win-banner" class="hidden">
-      <div class="win-card">
-        <h2>NETWORK AWAKENED</h2>
-        <p id="win-subtitle">All mycelium nodes are in bloom.</p>
-        <button id="btn-continue" class="primary-btn">Next Cavern →</button>
+      <div class="arcade-panel win-card">
+        <div class="arcade-badge">STAGE CLEAR!</div>
+        <h2 class="win-title">GROVE ILLUMINATED</h2>
+        <p id="win-subtitle">All fungal nodes are glowing!</p>
+        <div class="win-actions">
+          <button id="btn-continue" class="arcade-btn primary">NEXT LEVEL →</button>
+          <button id="btn-win-menu" class="arcade-btn">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>

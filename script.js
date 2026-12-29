@@ -2,20 +2,26 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
 
+  const menuOverlay = document.getElementById('menu-overlay');
+  const hudEl = document.getElementById('hud');
+  const instructionsEl = document.getElementById('instructions');
   const levelInfoEl = document.getElementById('level-info');
   const winBannerEl = document.getElementById('win-banner');
   const winSubtitleEl = document.getElementById('win-subtitle');
-  const btnPrev = document.getElementById('btn-prev');
-  const btnNext = document.getElementById('btn-next');
+
+  const btnStart = document.getElementById('btn-start');
+  const btnLvl1 = document.getElementById('btn-lvl1');
+  const btnLvl2 = document.getElementById('btn-lvl2');
+  const btnMenu = document.getElementById('btn-menu');
   const btnReset = document.getElementById('btn-reset');
   const btnSound = document.getElementById('btn-sound');
   const btnContinue = document.getElementById('btn-continue');
+  const btnWinMenu = document.getElementById('btn-win-menu');
 
-  // Logical coordinate space (1000 x 620) scaled cleanly to any viewport
   const WORLD_W = 1000;
   const WORLD_H = 620;
   const MAX_BOUNCES = 14;
-  const MIRROR_HALF_LEN = 36;
+  const MIRROR_HALF_LEN = 38;
 
   let viewScale = 1;
   let viewOffsetX = 0;
@@ -23,6 +29,15 @@
 
   let soundEnabled = true;
   let audioCtx = null;
+  let inMenu = true;
+  let selectedLevelIdx = 0;
+  let currentLevelIdx = 0;
+  let state = null;
+  let hoveredMirrorIdx = -1;
+  let particles = [];
+  let beamSegments = [];
+  let levelWon = false;
+  let time = 0;
 
   function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
     if (!soundEnabled) return;
@@ -41,129 +56,93 @@
       gain.connect(audioCtx.destination);
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
-    } catch (_) {
-      // Ignore audio errors if blocked
-    }
+    } catch (_) {}
   }
 
-  // Handcrafted levels in 1000x620 world coordinates
+  // 2 Colorful Arcade Levels
   const LEVELS = [
     {
-      name: 'First Reflection',
+      name: 'Spore Awakening',
       emitter: { x: 140, y: 310, angle: 0 },
       mirrors: [
-        { x: 500, y: 310, angle: Math.PI / 4, locked: false }
+        { x: 500, y: 310, angle: Math.PI / 4 }
       ],
       nodes: [
-        { x: 500, y: 120, r: 22 }
-      ],
-      walls: []
-    },
-    {
-      name: 'Double Bounce',
-      emitter: { x: 120, y: 480, angle: 0 },
-      mirrors: [
-        { x: 480, y: 480, angle: Math.PI / 4, locked: false },
-        { x: 480, y: 150, angle: Math.PI / 4, locked: false }
-      ],
-      nodes: [
-        { x: 820, y: 150, r: 22 }
+        { x: 500, y: 130, r: 24, color: '#ff66d9' }
       ],
       walls: [
-        { x: 260, y: 260, w: 40, h: 160 }
+        { x: 670, y: 210, w: 42, h: 180 }
       ]
     },
     {
-      name: 'Mycelial Triad',
-      emitter: { x: 120, y: 140, angle: 0 },
+      name: 'Prism Grove',
+      emitter: { x: 120, y: 470, angle: 0 },
       mirrors: [
-        { x: 440, y: 140, angle: Math.PI / 2, locked: false },
-        { x: 440, y: 480, angle: 0, locked: false },
-        { x: 800, y: 480, angle: Math.PI / 4, locked: false }
+        { x: 470, y: 470, angle: Math.PI / 4 },
+        { x: 470, y: 150, angle: Math.PI / 4 },
+        { x: 820, y: 150, angle: 0 }
       ],
       nodes: [
-        { x: 440, y: 310, r: 20 },
-        { x: 800, y: 200, r: 24 }
+        { x: 470, y: 310, r: 22, color: '#ffb703' },
+        { x: 820, y: 420, r: 25, color: '#ff66d9' }
       ],
       walls: [
-        { x: 580, y: 230, w: 120, h: 36 }
-      ]
-    },
-    {
-      name: 'Obsidian Cavern',
-      emitter: { x: 110, y: 310, angle: -Math.PI / 4 },
-      mirrors: [
-        { x: 280, y: 140, angle: 0, locked: false },
-        { x: 720, y: 140, angle: Math.PI / 2, locked: false },
-        { x: 720, y: 480, angle: Math.PI / 4, locked: false },
-        { x: 460, y: 480, angle: 0, locked: false }
-      ],
-      nodes: [
-        { x: 500, y: 140, r: 20 },
-        { x: 460, y: 310, r: 24 }
-      ],
-      walls: [
-        { x: 360, y: 220, w: 40, h: 180 },
-        { x: 580, y: 240, w: 40, h: 160 }
-      ]
-    },
-    {
-      name: 'The Catoptric Labyrinth',
-      emitter: { x: 100, y: 500, angle: -Math.PI / 4 },
-      mirrors: [
-        { x: 260, y: 340, angle: Math.PI / 2, locked: false },
-        { x: 260, y: 120, angle: 0, locked: false },
-        { x: 600, y: 120, angle: Math.PI / 4, locked: false },
-        { x: 600, y: 460, angle: Math.PI / 2, locked: false },
-        { x: 860, y: 460, angle: 0, locked: false }
-      ],
-      nodes: [
-        { x: 260, y: 230, r: 19 },
-        { x: 600, y: 290, r: 19 },
-        { x: 860, y: 160, r: 25 }
-      ],
-      walls: [
-        { x: 390, y: 180, w: 40, h: 240 },
-        { x: 710, y: 140, w: 36, h: 220 }
+        { x: 260, y: 240, w: 42, h: 160 },
+        { x: 630, y: 220, w: 42, h: 180 }
       ]
     }
   ];
 
-  let currentLevelIdx = 0;
-  let state = null;
-  let hoveredMirrorIdx = -1;
-  let particles = [];
-  let ambientSpores = [];
-  let beamSegments = [];
-  let levelWon = false;
-  let time = 0;
+  // Central underground fungal-grove decorative mushrooms & ambient spores
+  const GROVE_MUSHROOMS = [
+    { x: 80, y: 615, stemH: 55, capR: 30, color: '#ff4dd2', glow: 'rgba(255,77,210,0.45)' },
+    { x: 145, y: 615, stemH: 36, capR: 20, color: '#38f9d7', glow: 'rgba(56,249,215,0.45)' },
+    { x: 860, y: 615, stemH: 62, capR: 34, color: '#ffb703', glow: 'rgba(255,183,3,0.45)' },
+    { x: 925, y: 615, stemH: 40, capR: 22, color: '#4cc9f0', glow: 'rgba(76,201,240,0.45)' },
+    { x: 350, y: 615, stemH: 28, capR: 16, color: '#9ef01a', glow: 'rgba(158,240,26,0.4)' },
+    { x: 650, y: 615, stemH: 32, capR: 18, color: '#ff66d9', glow: 'rgba(255,102,217,0.4)' }
+  ];
 
-  // Initialize ambient floating spores
-  for (let i = 0; i < 65; i++) {
-    ambientSpores.push({
-      x: Math.random() * WORLD_W,
-      y: Math.random() * WORLD_H,
-      r: 1 + Math.random() * 2.2,
-      vx: (Math.random() - 0.5) * 12,
-      vy: -4 - Math.random() * 10,
-      alpha: 0.15 + Math.random() * 0.45,
-      phase: Math.random() * Math.PI * 2
-    });
-  }
+  const ambientSpores = Array.from({ length: 70 }, () => ({
+    x: Math.random() * WORLD_W,
+    y: Math.random() * WORLD_H,
+    r: 1.5 + Math.random() * 2.8,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -6 - Math.random() * 12,
+    color: ['#38f9d7', '#ff66d9', '#ffb703', '#9ef01a'][Math.floor(Math.random() * 4)],
+    phase: Math.random() * Math.PI * 2
+  }));
 
   function loadLevel(idx) {
     currentLevelIdx = (idx + LEVELS.length) % LEVELS.length;
     const def = LEVELS[currentLevelIdx];
     state = {
       emitter: { ...def.emitter },
-      mirrors: def.mirrors.map(m => ({ ...m, targetAngle: m.angle })),
+      mirrors: def.mirrors.map(m => ({ ...m })),
       nodes: def.nodes.map(n => ({ ...n, lit: false, bloom: 0 })),
       walls: def.walls.map(w => ({ ...w }))
     };
     levelWon = false;
     winBannerEl.classList.add('hidden');
-    levelInfoEl.textContent = `Level ${currentLevelIdx + 1}: ${def.name}`;
+    levelInfoEl.textContent = `LEVEL ${currentLevelIdx + 1} • ${def.name}`;
     recomputeBeam();
+  }
+
+  function startGame(levelIdx) {
+    inMenu = false;
+    menuOverlay.classList.add('hidden');
+    hudEl.classList.remove('hidden');
+    instructionsEl.classList.remove('hidden');
+    loadLevel(levelIdx);
+    playTone(523.25, 0.12, 'triangle', 0.08);
+  }
+
+  function showMenu() {
+    inMenu = true;
+    menuOverlay.classList.remove('hidden');
+    hudEl.classList.add('hidden');
+    instructionsEl.classList.add('hidden');
+    winBannerEl.classList.add('hidden');
   }
 
   function resizeCanvas() {
@@ -186,7 +165,6 @@
     };
   }
 
-  // Ray-segment intersection
   function intersectRaySegment(ox, oy, dx, dy, x1, y1, x2, y2) {
     const v1x = ox - x1;
     const v1y = oy - y1;
@@ -194,20 +172,16 @@
     const v2y = y2 - y1;
     const v3x = -dy;
     const v3y = dx;
-
     const dot = v2x * v3x + v2y * v3y;
     if (Math.abs(dot) < 1e-6) return null;
-
     const t1 = (v2x * v1y - v2y * v1x) / dot;
     const t2 = (v1x * v3x + v1y * v3y) / dot;
-
     if (t1 > 0.5 && t2 >= 0 && t2 <= 1) {
       return { t: t1, x: ox + dx * t1, y: oy + dy * t1 };
     }
     return null;
   }
 
-  // Ray-circle intersection (for Mycelium Nodes, which allow beam to pass through or light up)
   function intersectRayCircle(ox, oy, dx, dy, cx, cy, r) {
     const fx = ox - cx;
     const fy = oy - cy;
@@ -237,7 +211,6 @@
       let hitType = 'bounds';
       let hitNormal = null;
 
-      // 1. World bounds
       const bounds = [
         [0, 0, WORLD_W, 0],
         [WORLD_W, 0, WORLD_W, WORLD_H],
@@ -252,7 +225,6 @@
         }
       }
 
-      // 2. Walls (absorb light)
       for (const w of state.walls) {
         const edges = [
           [w.x, w.y, w.x + w.w, w.y],
@@ -269,7 +241,6 @@
         }
       }
 
-      // 3. Mirrors (reflect light)
       for (const m of state.mirrors) {
         const mx = Math.cos(m.angle) * MIRROR_HALF_LEN;
         const my = Math.sin(m.angle) * MIRROR_HALF_LEN;
@@ -277,7 +248,6 @@
         if (hit && hit.t < closestT) {
           closestT = hit.t;
           hitType = 'mirror';
-          // Normal perpendicular to mirror
           let nx = -Math.sin(m.angle);
           let ny = Math.cos(m.angle);
           if (dx * nx + dy * ny > 0) {
@@ -288,13 +258,10 @@
         }
       }
 
-      // Check which Mycelium Nodes this segment passes through
       for (const n of state.nodes) {
         const nt = intersectRayCircle(ox, oy, dx, dy, n.x, n.y, n.r);
         if (nt !== null && nt <= closestT) {
-          if (!n.lit) {
-            n.lit = true;
-          }
+          n.lit = true;
         }
       }
 
@@ -316,45 +283,44 @@
       }
     }
 
-    // Check win condition
     const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
-    if (allLit && !levelWon) {
+    if (allLit && !levelWon && !inMenu) {
       levelWon = true;
-      playTone(523.25, 0.18, 'triangle', 0.1);
-      setTimeout(() => playTone(659.25, 0.22, 'triangle', 0.1), 110);
-      setTimeout(() => playTone(783.99, 0.35, 'sine', 0.1), 220);
+      playTone(523.25, 0.16, 'triangle', 0.1);
+      setTimeout(() => playTone(659.25, 0.2, 'triangle', 0.1), 110);
+      setTimeout(() => playTone(783.99, 0.3, 'sine', 0.1), 220);
 
       if (currentLevelIdx === LEVELS.length - 1) {
-        winSubtitleEl.textContent = 'You have illuminated the entire subterranean network!';
-        btnContinue.textContent = 'Play Again ↺';
+        winSubtitleEl.textContent = 'You cleared both levels of the Fungal Grove!';
+        btnContinue.textContent = 'PLAY AGAIN ↺';
       } else {
-        winSubtitleEl.textContent = 'All mycelium nodes are in bloom.';
-        btnContinue.textContent = 'Next Cavern →';
+        winSubtitleEl.textContent = 'All fungal nodes are glowing!';
+        btnContinue.textContent = 'NEXT LEVEL →';
       }
       setTimeout(() => {
-        if (levelWon) winBannerEl.classList.remove('hidden');
-      }, 450);
+        if (levelWon && !inMenu) winBannerEl.classList.remove('hidden');
+      }, 420);
     }
   }
 
-  function spawnSparkles(x, y, color = '#74f9cc', count = 8) {
+  function spawnSparkles(x, y, color = '#38f9d7', count = 10) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 30 + Math.random() * 80;
+      const sp = 35 + Math.random() * 85;
       particles.push({
         x, y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
         life: 0.4 + Math.random() * 0.4,
         maxLife: 0.8,
-        r: 1.5 + Math.random() * 2.5,
+        r: 2 + Math.random() * 2.5,
         color
       });
     }
   }
 
-  // Input handling
   canvas.addEventListener('mousemove', (e) => {
+    if (inMenu) return;
     const p = screenToWorld(e.clientX, e.clientY);
     hoveredMirrorIdx = -1;
     state.mirrors.forEach((m, i) => {
@@ -366,14 +332,13 @@
   });
 
   function rotateMirrorAt(clientX, clientY, dir) {
-    if (levelWon) return;
+    if (inMenu || levelWon) return;
     const p = screenToWorld(clientX, clientY);
     for (const m of state.mirrors) {
       if (Math.hypot(p.x - m.x, p.y - m.y) <= MIRROR_HALF_LEN + 12) {
-        m.targetAngle += dir * (Math.PI / 4);
-        m.angle = m.targetAngle;
-        playTone(dir > 0 ? 440 : 370, 0.08, 'sine', 0.06);
-        spawnSparkles(m.x, m.y, '#9ef0f0', 6);
+        m.angle += dir * (Math.PI / 4);
+        playTone(dir > 0 ? 480 : 390, 0.08, 'sine', 0.06);
+        spawnSparkles(m.x, m.y, '#ffb703', 8);
         recomputeBeam();
         break;
       }
@@ -381,8 +346,7 @@
   }
 
   canvas.addEventListener('click', (e) => {
-    const dir = e.shiftKey ? -1 : 1;
-    rotateMirrorAt(e.clientX, e.clientY, dir);
+    rotateMirrorAt(e.clientX, e.clientY, e.shiftKey ? -1 : 1);
   });
 
   canvas.addEventListener('contextmenu', (e) => {
@@ -391,13 +355,24 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'r' || e.key === 'R') {
+    if (!inMenu && (e.key === 'r' || e.key === 'R')) {
       loadLevel(currentLevelIdx);
     }
   });
 
-  btnPrev.addEventListener('click', () => loadLevel(currentLevelIdx - 1));
-  btnNext.addEventListener('click', () => loadLevel(currentLevelIdx + 1));
+  // UI Listeners
+  [btnLvl1, btnLvl2].forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedLevelIdx = Number(btn.dataset.level);
+      btnLvl1.classList.toggle('active', selectedLevelIdx === 0);
+      btnLvl2.classList.toggle('active', selectedLevelIdx === 1);
+      startGame(selectedLevelIdx);
+    });
+  });
+
+  btnStart.addEventListener('click', () => startGame(selectedLevelIdx));
+  btnMenu.addEventListener('click', showMenu);
+  btnWinMenu.addEventListener('click', showMenu);
   btnReset.addEventListener('click', () => loadLevel(currentLevelIdx));
   btnContinue.addEventListener('click', () => loadLevel(currentLevelIdx + 1));
   btnSound.addEventListener('click', () => {
@@ -405,88 +380,105 @@
     btnSound.textContent = soundEnabled ? '🔊' : '🔇';
   });
 
-  // Rendering helpers
-  function drawBackground() {
-    ctx.fillStyle = '#05080d';
+  // Draw central underground fungal-grove environment
+  function drawFungalGrove() {
+    // Rich subterranean gradient
+    const bgGrad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H * 0.45, 50, WORLD_W / 2, WORLD_H / 2, 650);
+    bgGrad.addColorStop(0, '#1d113a');
+    bgGrad.addColorStop(0.55, '#100a26');
+    bgGrad.addColorStop(1, '#070412');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Glowing ceiling vines
+    ctx.strokeStyle = 'rgba(56, 249, 215, 0.28)';
+    ctx.lineWidth = 3;
+    for (let x = 70; x < WORLD_W; x += 110) {
+      const sway = Math.sin(time * 1.5 + x) * 8;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.quadraticCurveTo(x + sway, 45, x + sway * 1.4, 85 + (x % 40));
+      ctx.stroke();
+    }
+
+    // Mossy cavern floor
+    ctx.fillStyle = '#132a3a';
+    ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
+    ctx.fillStyle = '#2ec4b6';
+    ctx.fillRect(0, WORLD_H - 18, WORLD_W, 3);
+
+    // Decorative glowing mushrooms along the grove floor
+    for (const m of GROVE_MUSHROOMS) {
+      ctx.fillStyle = '#e0fbfc';
+      ctx.fillRect(m.x - 5, m.y - m.stemH, 10, m.stemH);
+
+      const g = ctx.createRadialGradient(m.x, m.y - m.stemH, 4, m.x, m.y - m.stemH, m.capR * 1.6);
+      g.addColorStop(0, m.glow);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y - m.stemH, m.capR * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y - m.stemH, m.capR, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Arcade frame border
+    ctx.strokeStyle = '#38f9d7';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, WORLD_W - 3, WORLD_H - 3);
+  }
+
+  function drawWorld(dt) {
+    ctx.fillStyle = '#070412';
     ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
 
     ctx.save();
     ctx.translate(viewOffsetX, viewOffsetY);
     ctx.scale(viewScale, viewScale);
 
-    // Subtle cavern radial glow
-    const grad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 60, WORLD_W / 2, WORLD_H / 2, 620);
-    grad.addColorStop(0, '#0c1824');
-    grad.addColorStop(1, '#05080d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    drawFungalGrove();
 
-    // Faint organic mycelial background grid
-    ctx.strokeStyle = 'rgba(116, 249, 204, 0.04)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= WORLD_W; x += 50) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, WORLD_H);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= WORLD_H; y += 50) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(WORLD_W, y);
-      ctx.stroke();
-    }
-
-    // World border
-    ctx.strokeStyle = 'rgba(116, 249, 204, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
-
-    ctx.restore();
-  }
-
-  function drawWorld(dt) {
-    ctx.save();
-    ctx.translate(viewOffsetX, viewOffsetY);
-    ctx.scale(viewScale, viewScale);
-
-    // Ambient spores
+    // Ambient colorful spores
     for (const s of ambientSpores) {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (s.y < -10) s.y = WORLD_H + 10;
       if (s.x < -10) s.x = WORLD_W + 10;
       if (s.x > WORLD_W + 10) s.x = -10;
-      const pulse = 0.6 + 0.4 * Math.sin(time * 2 + s.phase);
-      ctx.fillStyle = `rgba(116, 249, 204, ${s.alpha * pulse})`;
+      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(time * 2.5 + s.phase);
+      ctx.fillStyle = s.color;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
 
-    // Walls (Obsidian blocks)
+    // Walls
     for (const w of state.walls) {
-      ctx.fillStyle = '#111822';
-      ctx.strokeStyle = '#2b3a4a';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#1b1438';
+      ctx.strokeStyle = '#7209b7';
+      ctx.lineWidth = 3;
       ctx.fillRect(w.x, w.y, w.w, w.h);
       ctx.strokeRect(w.x, w.y, w.w, w.h);
     }
 
-    // Light / Spore Beam
+    // Light Beam
     for (const seg of beamSegments) {
-      // Outer glow
-      ctx.strokeStyle = 'rgba(116, 249, 204, 0.22)';
-      ctx.lineWidth = 12;
+      ctx.strokeStyle = 'rgba(56, 249, 215, 0.32)';
+      ctx.lineWidth = 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
       ctx.stroke();
 
-      // Inner core
       ctx.strokeStyle = '#a8ffea';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
@@ -496,82 +488,77 @@
     // Mycelium Nodes
     for (const n of state.nodes) {
       n.bloom += ((n.lit ? 1 : 0) - n.bloom) * Math.min(1, dt * 8);
-      const glowR = n.r + 14 * n.bloom;
-
       if (n.bloom > 0.02) {
-        const g = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, glowR);
-        g.addColorStop(0, `rgba(116, 249, 204, ${0.55 * n.bloom})`);
-        g.addColorStop(1, 'rgba(116, 249, 204, 0)');
+        const g = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, n.r + 18 * n.bloom);
+        g.addColorStop(0, n.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.65 * n.bloom;
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, n.r + 18 * n.bloom, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
-      // Outer ring
-      ctx.strokeStyle = n.lit ? '#74f9cc' : '#3a5a68';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = n.lit ? n.color : '#4cc9f0';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Inner mushroom/spore cap
-      ctx.fillStyle = n.lit ? '#74f9cc' : '#162430';
+      ctx.fillStyle = n.lit ? n.color : '#1b1438';
       ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r * (0.45 + 0.2 * n.bloom), 0, Math.PI * 2);
+      ctx.arc(n.x, n.y, n.r * (0.45 + 0.25 * n.bloom), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Emitter (Bioluminescent Spore Core)
+    // Emitter
     const em = state.emitter;
-    const emGrad = ctx.createRadialGradient(em.x, em.y, 4, em.x, em.y, 34);
-    emGrad.addColorStop(0, 'rgba(168, 255, 234, 0.9)');
-    emGrad.addColorStop(1, 'rgba(116, 249, 204, 0)');
+    const emGrad = ctx.createRadialGradient(em.x, em.y, 4, em.x, em.y, 36);
+    emGrad.addColorStop(0, 'rgba(56, 249, 215, 0.95)');
+    emGrad.addColorStop(1, 'rgba(56, 249, 215, 0)');
     ctx.fillStyle = emGrad;
     ctx.beginPath();
-    ctx.arc(em.x, em.y, 34, 0, Math.PI * 2);
+    ctx.arc(em.x, em.y, 36, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#74f9cc';
+    ctx.fillStyle = '#38f9d7';
     ctx.beginPath();
-    ctx.arc(em.x, em.y, 12, 0, Math.PI * 2);
+    ctx.arc(em.x, em.y, 13, 0, Math.PI * 2);
     ctx.fill();
 
-    // Mirrors (Catoptric Chitin Crystals)
+    // Mirrors
     state.mirrors.forEach((m, idx) => {
-      const hovered = idx === hoveredMirrorIdx;
+      const hovered = !inMenu && idx === hoveredMirrorIdx;
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.rotate(m.angle);
 
-      // Hover halo
       if (hovered) {
-        ctx.strokeStyle = 'rgba(116, 249, 204, 0.35)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255, 183, 3, 0.55)';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(0, 0, MIRROR_HALF_LEN + 6, 0, Math.PI * 2);
+        ctx.arc(0, 0, MIRROR_HALF_LEN + 7, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Mirror backing
-      ctx.fillStyle = '#1b2b3a';
-      ctx.strokeStyle = hovered ? '#a8ffea' : '#56cfe1';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = '#241744';
+      ctx.strokeStyle = hovered ? '#ffb703' : '#4cc9f0';
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.roundRect(-MIRROR_HALF_LEN, -5, MIRROR_HALF_LEN * 2, 10, 4);
+      ctx.roundRect(-MIRROR_HALF_LEN, -6, MIRROR_HALF_LEN * 2, 12, 5);
       ctx.fill();
       ctx.stroke();
 
-      // Center pivot
-      ctx.fillStyle = '#74f9cc';
+      ctx.fillStyle = '#ffb703';
       ctx.beginPath();
-      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
     });
 
-    // Sparkle particles
+    // Sparkles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
@@ -597,8 +584,6 @@
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     time += dt;
-
-    drawBackground();
     drawWorld(dt);
     requestAnimationFrame(loop);
   }
