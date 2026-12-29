@@ -61,7 +61,8 @@
     } catch (_) {}
   }
 
-  // 2 Colorful Arcade Levels
+  // 2 Colorful Arcade Levels with Directional Solar Receivers
+  // receiver.angle = outward normal of the receiving surface (radians)
   const LEVELS = [
     {
       name: 'Spore Awakening',
@@ -70,7 +71,7 @@
         { x: 500, y: 310, angle: Math.PI / 4 }
       ],
       nodes: [
-        { x: 500, y: 130, r: 24, color: '#ff66d9' }
+        { x: 500, y: 130, r: 24, angle: Math.PI / 2, color: '#ff66d9' } // Receiving face points DOWN
       ],
       walls: [
         { x: 670, y: 210, w: 42, h: 180 }
@@ -85,8 +86,8 @@
         { x: 820, y: 150, angle: 0 }
       ],
       nodes: [
-        { x: 470, y: 310, r: 22, color: '#ffb703' },
-        { x: 820, y: 420, r: 25, color: '#ff66d9' }
+        { x: 470, y: 310, r: 22, angle: Math.PI / 2, color: '#ffb703' }, // Receiving face points DOWN
+        { x: 820, y: 420, r: 25, angle: -Math.PI / 2, color: '#ff66d9' } // Receiving face points UP
       ],
       walls: [
         { x: 260, y: 240, w: 42, h: 160 },
@@ -277,7 +278,13 @@
       for (const n of state.nodes) {
         const nt = intersectRayCircle(ox, oy, dx, dy, n.x, n.y, n.r);
         if (nt !== null && nt <= closestT) {
-          n.lit = true;
+          // Activate only when reflected sunlight (bounce >= 1) hits the receiver's front surface
+          const rx = Math.cos(n.angle);
+          const ry = Math.sin(n.angle);
+          const facingBeam = (dx * rx + dy * ry) < -0.35;
+          if (bounce >= 1 && facingBeam) {
+            n.lit = true;
+          }
         }
       }
 
@@ -614,31 +621,50 @@
       ctx.restore();
     }
 
-    // Mycelium Nodes
+    // Solar Receivers (with directional receiving surface)
     for (const n of state.nodes) {
       n.bloom += ((n.lit ? 1 : 0) - n.bloom) * Math.min(1, dt * 8);
       if (n.bloom > 0.02) {
-        const g = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, n.r + 18 * n.bloom);
+        const g = ctx.createRadialGradient(n.x, n.y, 4, n.x, n.y, n.r + 20 * n.bloom);
         g.addColorStop(0, n.color);
         g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = 0.65 * n.bloom;
+        ctx.globalAlpha = 0.7 * n.bloom;
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r + 18 * n.bloom, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, n.r + 20 * n.bloom, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
 
-      ctx.strokeStyle = n.lit ? n.color : '#4cc9f0';
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.rotate(n.angle);
+
+      // Armored back casing
+      ctx.fillStyle = n.lit ? '#2b194d' : '#1b1438';
+      ctx.strokeStyle = '#5a4a78';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, n.r, Math.PI * 0.45, Math.PI * 1.55);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = n.lit ? n.color : '#1b1438';
+      // Active receiving surface (front arc facing outward along +X in local space)
+      ctx.strokeStyle = n.lit ? '#ffffff' : n.color;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r * (0.45 + 0.25 * n.bloom), 0, Math.PI * 2);
+      ctx.arc(0, 0, n.r, -Math.PI * 0.42, Math.PI * 0.42);
+      ctx.stroke();
+
+      // Inner core
+      ctx.fillStyle = n.lit ? n.color : '#291e4a';
+      ctx.beginPath();
+      ctx.arc(0, 0, n.r * (0.42 + 0.22 * n.bloom), 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.restore();
     }
 
     // Sunlight Source (Emitter)
