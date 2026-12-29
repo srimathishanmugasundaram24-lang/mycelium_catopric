@@ -380,44 +380,85 @@
     btnSound.textContent = soundEnabled ? '🔊' : '🔇';
   });
 
+  // Glowing hyphae network paths (subtle, framed around the edges to keep playfield clear)
+  const HYPHAE_BRANCHES = [
+    [[40, 602], [110, 560], [190, 575], [270, 595]],
+    [[110, 560], [140, 500], [95, 440]],
+    [[960, 602], [880, 555], [790, 570], [710, 598]],
+    [[880, 555], [855, 485], [910, 420]],
+    [[35, 180], [85, 225], [65, 290]],
+    [[965, 210], [915, 260], [935, 330]]
+  ];
+
   // Draw central underground fungal-grove environment
   function drawFungalGrove() {
-    // Rich subterranean gradient
-    const bgGrad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H * 0.45, 50, WORLD_W / 2, WORLD_H / 2, 650);
-    bgGrad.addColorStop(0, '#1d113a');
-    bgGrad.addColorStop(0.55, '#100a26');
-    bgGrad.addColorStop(1, '#070412');
+    // Dark soil & subterranean cavern backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    bgGrad.addColorStop(0, '#161129');
+    bgGrad.addColorStop(0.35, '#0e0a1c');
+    bgGrad.addColorStop(1, '#090612');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Glowing ceiling vines
-    ctx.strokeStyle = 'rgba(56, 249, 215, 0.28)';
-    ctx.lineWidth = 3;
-    for (let x = 70; x < WORLD_W; x += 110) {
-      const sway = Math.sin(time * 1.5 + x) * 8;
+    // Sunlight entering from the top cavern opening
+    const sunGrad = ctx.createLinearGradient(WORLD_W * 0.5, 0, WORLD_W * 0.5, WORLD_H * 0.78);
+    sunGrad.addColorStop(0, 'rgba(255, 225, 130, 0.22)');
+    sunGrad.addColorStop(0.45, 'rgba(255, 210, 110, 0.08)');
+    sunGrad.addColorStop(1, 'rgba(255, 210, 110, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.moveTo(WORLD_W * 0.36, 0);
+    ctx.lineTo(WORLD_W * 0.64, 0);
+    ctx.lineTo(WORLD_W * 0.80, WORLD_H * 0.78);
+    ctx.lineTo(WORLD_W * 0.20, WORLD_H * 0.78);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark soil ceiling & floor layers
+    ctx.fillStyle = '#1b1118';
+    ctx.fillRect(0, 0, WORLD_W, 18);
+    ctx.fillStyle = '#181016';
+    ctx.fillRect(0, WORLD_H - 22, WORLD_W, 22);
+    ctx.fillStyle = '#2ec4b6';
+    ctx.fillRect(0, WORLD_H - 22, WORLD_W, 3);
+
+    // Glowing hyphae networks in the dark soil/edges
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 249, 215, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (const branch of HYPHAE_BRANCHES) {
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.quadraticCurveTo(x + sway, 45, x + sway * 1.4, 85 + (x % 40));
+      ctx.moveTo(branch[0][0], branch[0][1]);
+      for (let i = 1; i < branch.length; i++) {
+        ctx.lineTo(branch[i][0], branch[i][1]);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Hanging fungal tendrils from the top soil
+    ctx.strokeStyle = 'rgba(56, 249, 215, 0.22)';
+    ctx.lineWidth = 2.5;
+    for (let x = 70; x < WORLD_W; x += 130) {
+      const sway = Math.sin(time * 1.4 + x) * 6;
+      ctx.beginPath();
+      ctx.moveTo(x, 18);
+      ctx.quadraticCurveTo(x + sway, 48, x + sway * 1.3, 74 + (x % 30));
       ctx.stroke();
     }
 
-    // Mossy cavern floor
-    ctx.fillStyle = '#132a3a';
-    ctx.fillRect(0, WORLD_H - 18, WORLD_W, 18);
-    ctx.fillStyle = '#2ec4b6';
-    ctx.fillRect(0, WORLD_H - 18, WORLD_W, 3);
-
-    // Decorative glowing mushrooms along the grove floor
+    // Fungal structures along the bottom soil (leaving center playfield clear)
     for (const m of GROVE_MUSHROOMS) {
       ctx.fillStyle = '#e0fbfc';
       ctx.fillRect(m.x - 5, m.y - m.stemH, 10, m.stemH);
 
-      const g = ctx.createRadialGradient(m.x, m.y - m.stemH, 4, m.x, m.y - m.stemH, m.capR * 1.6);
+      const g = ctx.createRadialGradient(m.x, m.y - m.stemH, 4, m.x, m.y - m.stemH, m.capR * 1.5);
       g.addColorStop(0, m.glow);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(m.x, m.y - m.stemH, m.capR * 1.6, 0, Math.PI * 2);
+      ctx.arc(m.x, m.y - m.stemH, m.capR * 1.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = m.color;
