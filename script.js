@@ -80,23 +80,24 @@
       sporeZones: []
     },
     {
-      name: 'Prism Grove',
-      emitter: { x: 120, y: 470, angle: 0 },
+      name: 'Prism Grove (Split Lanes)',
+      emitter: { x: 110, y: 150, angle: 0 },
       mirrors: [
-        { x: 470, y: 470, angle: Math.PI / 4 },
-        { x: 470, y: 150, angle: Math.PI / 4 },
-        { x: 820, y: 150, angle: 0 }
+        { x: 340, y: 150, angle: Math.PI / 4 },
+        { x: 340, y: 470, angle: 0 },
+        { x: 660, y: 470, angle: Math.PI / 4 },
+        { x: 660, y: 210, angle: 0 }
       ],
       nodes: [
-        { x: 470, y: 310, r: 22, angle: Math.PI / 2, color: '#ffb703' }, // Receiving face points DOWN
-        { x: 820, y: 420, r: 25, angle: -Math.PI / 2, color: '#ff66d9' } // Receiving face points UP
+        { x: 340, y: 310, r: 22, angle: -Math.PI / 2, color: '#ffb703' }, // Upper-to-lower lane, faces UP
+        { x: 660, y: 340, r: 24, angle: Math.PI / 2, color: '#ff66d9' }   // Lower-to-upper lane, faces DOWN
       ],
       walls: [
-        { x: 260, y: 240, w: 42, h: 160 },
-        { x: 630, y: 220, w: 42, h: 180 }
+        { x: 480, y: 100, w: 38, h: 220 },
+        { x: 480, y: 360, w: 38, h: 160 }
       ],
       sporeZones: [
-        { x: 645, y: 150, r: 28, period: 8.0, warnDur: 1.8, activeDur: 2.6, offset: 2.0 }
+        { x: 780, y: 210, r: 26, period: 8.0, warnDur: 1.8, activeDur: 2.4, offset: 1.5 }
       ]
     }
   ];
