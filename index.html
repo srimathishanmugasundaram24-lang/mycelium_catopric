@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mycelium Catoptric</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud">
+      <div class="hud-left">
+        <h1 class="title">MYCELIUM CATOPTRIC</h1>
+        <div id="level-info">Level 1: First Reflection</div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-prev" class="hud-btn" title="Previous Level">◀</button>
+        <button id="btn-reset" class="hud-btn" title="Reset Level (R)">Reset</button>
+        <button id="btn-next" class="hud-btn" title="Next Level">▶</button>
+        <button id="btn-sound" class="hud-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <div id="instructions">
+      <span><strong>Click</strong> mirror to rotate 45°</span>
+      <span>•</span>
+      <span><strong>Right-Click / Shift+Click</strong> to rotate -45°</span>
+      <span>•</span>
+      <span><strong>R</strong> to reset</span>
+    </div>
+
+    <div id="win-banner" class="hidden">
+      <div class="win-card">
+        <h2>NETWORK AWAKENED</h2>
+        <p id="win-subtitle">All mycelium nodes are in bloom.</p>
+        <button id="btn-continue" class="primary-btn">Next Cavern →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
