@@ -77,6 +77,9 @@
       ],
       walls: [
         { x: 670, y: 210, w: 42, h: 180 }
+      ],
+      sporeZones: [
+        { x: 500, y: 220, r: 28, period: 7.5, warnDur: 1.8, activeDur: 2.5, offset: 0 }
       ]
     },
     {
@@ -94,6 +97,9 @@
       walls: [
         { x: 260, y: 240, w: 42, h: 160 },
         { x: 630, y: 220, w: 42, h: 180 }
+      ],
+      sporeZones: [
+        { x: 645, y: 150, r: 28, period: 8.0, warnDur: 1.8, activeDur: 2.6, offset: 2.0 }
       ]
     }
   ];
@@ -126,6 +132,7 @@
       mirrors: def.mirrors.map(m => ({ ...m, targetAngle: m.angle })),
       nodes: def.nodes.map(n => ({ ...n, lit: false, bloom: 0 })),
       walls: def.walls.map(w => ({ ...w })),
+      sporeZones: (def.sporeZones || []).map(sz => ({ ...sz, phase: 'dormant', active: false, warnProgress: 0 })),
       chutes: [
         { id: 'A', label: 'CHUTE A', x: 920, y: 170, w: 54, h: 74, color: '#38f9d7', energy: 0, active: false },
         { id: 'B', label: 'CHUTE B', x: 920, y: 410, w: 54, h: 74, color: '#ff66d9', energy: 0, active: false }
@@ -267,7 +274,19 @@
         }
       }
 
-      for (const m of state.mirrors) {
+      // 3.5 Active Dormant Spore Dead-End Zones (block sunlight when active)
+      if (state.sporeZones) {
+        for (const sz of state.sporeZones) {
+          if (!sz.active) continue;
+          const st = intersectRayCircle(ox, oy, dx, dy, sz.x, sz.y, sz.r);
+          if (st !== null && st < closestT) {
+            closestT = st;
+            hitType = 'wall';
+          }
+        }
+      }
+
+      // 4. Mirrors (reflect light)
         const mx = Math.cos(m.angle) * MIRROR_HALF_LEN;
         const my = Math.sin(m.angle) * MIRROR_HALF_LEN;
         const hit = intersectRaySegment(ox, oy, dx, dy, m.x - mx, m.y - my, m.x + mx, m.y + my);
@@ -812,6 +831,63 @@
       }
     }
 
+    // Dormant Spore Dead-End Zones (with clear warning effects)
+    if (state.sporeZones) {
+      for (const sz of state.sporeZones) {
+        ctx.save();
+        if (sz.phase === 'active') {
+          const g = ctx.createRadialGradient(sz.x, sz.y, 4, sz.x, sz.y, sz.r * 1.4);
+          g.addColorStop(0, 'rgba(255, 51, 102, 0.9)');
+          g.addColorStop(1, 'rgba(255, 51, 102, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sz.x, sz.y, sz.r * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ff3366';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(sz.x, sz.y, sz.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('BLOCKED', sz.x, sz.y + 4);
+        } else if (sz.phase === 'warning') {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+          ctx.strokeStyle = `rgba(255, 183, 3, ${0.4 + 0.6 * pulse})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.arc(sz.x, sz.y, sz.r + (1 - sz.warnProgress) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = `rgba(255, 183, 3, ${0.18 + 0.22 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(sz.x, sz.y, sz.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffb703';
+          ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠', sz.x, sz.y + 5);
+        } else {
+          ctx.strokeStyle = 'rgba(155, 93, 229, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          ctx.arc(sz.x, sz.y, sz.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+    }
+
     // Sparkles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -846,6 +922,38 @@
     }
     if (mirrorsMoving) {
       recomputeBeam();
+    }
+
+    // Update periodic Dormant Spore Dead-End Zones
+    if (!inMenu && state.sporeZones) {
+      let zoneChanged = false;
+      for (const sz of state.sporeZones) {
+        const t = (time + sz.offset) % sz.period;
+        const warnStart = sz.period - sz.activeDur - sz.warnDur;
+        const activeStart = sz.period - sz.activeDur;
+
+        let newPhase = 'dormant';
+        let newActive = false;
+        if (t >= activeStart) {
+          newPhase = 'active';
+          newActive = true;
+          sz.warnProgress = 1;
+        } else if (t >= warnStart) {
+          newPhase = 'warning';
+          sz.warnProgress = (t - warnStart) / sz.warnDur;
+        } else {
+          sz.warnProgress = 0;
+        }
+
+        if (sz.active !== newActive) {
+          sz.active = newActive;
+          zoneChanged = true;
+        }
+        sz.phase = newPhase;
+      }
+      if (zoneChanged) {
+        recomputeBeam();
+      }
     }
 
     // Update competing output chute energy throughput
