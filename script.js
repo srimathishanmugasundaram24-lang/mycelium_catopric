@@ -7,6 +7,8 @@
   const instructionsEl = document.getElementById('instructions');
   const levelInfoEl = document.getElementById('level-info');
   const angleReadoutEl = document.getElementById('angle-readout');
+  const energyAEl = document.getElementById('energy-a');
+  const energyBEl = document.getElementById('energy-b');
   const winBannerEl = document.getElementById('win-banner');
   const winSubtitleEl = document.getElementById('win-subtitle');
 
@@ -123,7 +125,11 @@
       emitter: { ...def.emitter },
       mirrors: def.mirrors.map(m => ({ ...m, targetAngle: m.angle })),
       nodes: def.nodes.map(n => ({ ...n, lit: false, bloom: 0 })),
-      walls: def.walls.map(w => ({ ...w }))
+      walls: def.walls.map(w => ({ ...w })),
+      chutes: [
+        { id: 'A', label: 'CHUTE A', x: 920, y: 170, w: 54, h: 74, color: '#38f9d7', energy: 0, active: false },
+        { id: 'B', label: 'CHUTE B', x: 920, y: 410, w: 54, h: 74, color: '#ff66d9', energy: 0, active: false }
+      ]
     };
     levelWon = false;
     selectedMirrorIdx = 0;
@@ -217,6 +223,9 @@
   function recomputeBeam() {
     beamSegments = [];
     for (const n of state.nodes) n.lit = false;
+    if (state.chutes) {
+      for (const c of state.chutes) c.active = false;
+    }
 
     let ox = state.emitter.x;
     let oy = state.emitter.y;
@@ -284,6 +293,16 @@
           const facingBeam = (dx * rx + dy * ry) < -0.35;
           if (bounce >= 1 && facingBeam) {
             n.lit = true;
+          }
+        }
+      }
+
+      // Check if reflected sunlight hits either competing output chute
+      if (bounce >= 1 && state.chutes) {
+        for (const c of state.chutes) {
+          const ct = intersectRayCircle(ox, oy, dx, dy, c.x + c.w / 2, c.y + c.h / 2, c.w * 0.6);
+          if (ct !== null && ct <= closestT) {
+            c.active = true;
           }
         }
       }
@@ -736,6 +755,38 @@
       }
     });
 
+    // Competing Output Chutes
+    if (state.chutes) {
+      for (const c of state.chutes) {
+        ctx.save();
+        ctx.fillStyle = '#140f29';
+        ctx.strokeStyle = c.active ? '#ffffff' : c.color;
+        ctx.lineWidth = c.active ? 3.5 : 2.5;
+        ctx.beginPath();
+        ctx.roundRect(c.x, c.y, c.w, c.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Energy fill bar inside chute
+        const fillH = ((c.h - 10) * c.energy) / 100;
+        if (fillH > 0) {
+          ctx.fillStyle = c.color;
+          ctx.beginPath();
+          ctx.roundRect(c.x + 5, c.y + c.h - 5 - fillH, c.w - 10, fillH, 6);
+          ctx.fill();
+        }
+
+        // Chute label & percentage
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(c.label, c.x + c.w / 2, c.y - 8);
+        ctx.fillStyle = c.color;
+        ctx.fillText(`${Math.round(c.energy)}%`, c.x + c.w / 2, c.y + c.h + 15);
+        ctx.restore();
+      }
+    }
+
     // Sparkles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -770,6 +821,19 @@
     }
     if (mirrorsMoving) {
       recomputeBeam();
+    }
+
+    // Update competing output chute energy levels
+    if (!inMenu && state.chutes) {
+      for (const c of state.chutes) {
+        if (c.active) {
+          c.energy = Math.min(100, c.energy + dt * 28);
+        } else {
+          c.energy = Math.max(0, c.energy - dt * 8);
+        }
+      }
+      energyAEl.textContent = `${Math.round(state.chutes[0].energy)}%`;
+      energyBEl.textContent = `${Math.round(state.chutes[1].energy)}%`;
     }
   }
 

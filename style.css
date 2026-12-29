@@ -198,6 +198,30 @@ html, body {
   margin-top: 2px;
 }
 
+#chute-hud {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.chute-badge {
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(10, 16, 30, 0.85);
+  border: 1.5px solid;
+}
+
+.chute-a {
+  border-color: #38f9d7;
+  color: #38f9d7;
+}
+
+.chute-b {
+  border-color: #ff66d9;
+  color: #ff66d9;
+}
+
 .hud-right {
   pointer-events: auto;
   display: flex;
