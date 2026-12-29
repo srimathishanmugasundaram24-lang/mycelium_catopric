@@ -325,24 +325,7 @@
       }
     }
 
-    const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
-    if (allLit && !levelWon && !inMenu) {
-      levelWon = true;
-      playTone(523.25, 0.16, 'triangle', 0.1);
-      setTimeout(() => playTone(659.25, 0.2, 'triangle', 0.1), 110);
-      setTimeout(() => playTone(783.99, 0.3, 'sine', 0.1), 220);
-
-      if (currentLevelIdx === LEVELS.length - 1) {
-        winSubtitleEl.textContent = 'You cleared both levels of the Fungal Grove!';
-        btnContinue.textContent = 'PLAY AGAIN ↺';
-      } else {
-        winSubtitleEl.textContent = 'All fungal nodes are glowing!';
-        btnContinue.textContent = 'NEXT LEVEL →';
-      }
-      setTimeout(() => {
-        if (levelWon && !inMenu) winBannerEl.classList.remove('hidden');
-      }, 420);
-    }
+    // Win condition is evaluated in update(dt) once chute energy throughput is balanced
   }
 
   function spawnSparkles(x, y, color = '#38f9d7', count = 10) {
@@ -823,7 +806,7 @@
       recomputeBeam();
     }
 
-    // Update competing output chute energy levels
+    // Update competing output chute energy throughput
     if (!inMenu && state.chutes) {
       for (const c of state.chutes) {
         if (c.active) {
@@ -832,8 +815,32 @@
           c.energy = Math.max(0, c.energy - dt * 8);
         }
       }
-      energyAEl.textContent = `${Math.round(state.chutes[0].energy)}%`;
-      energyBEl.textContent = `${Math.round(state.chutes[1].energy)}%`;
+      const eA = state.chutes[0].energy;
+      const eB = state.chutes[1].energy;
+      energyAEl.textContent = `${Math.round(eA)}%`;
+      energyBEl.textContent = `${Math.round(eB)}%`;
+
+      // Objective: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
+      const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
+      const balanced = eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20;
+
+      if (allLit && balanced && !levelWon) {
+        levelWon = true;
+        playTone(523.25, 0.16, 'triangle', 0.1);
+        setTimeout(() => playTone(659.25, 0.2, 'triangle', 0.1), 110);
+        setTimeout(() => playTone(783.99, 0.3, 'sine', 0.1), 220);
+
+        if (currentLevelIdx === LEVELS.length - 1) {
+          winSubtitleEl.textContent = 'Balanced energy achieved across the entire Fungal Grove!';
+          btnContinue.textContent = 'PLAY AGAIN ↺';
+        } else {
+          winSubtitleEl.textContent = 'Solar receivers lit & chute energy balanced!';
+          btnContinue.textContent = 'NEXT LEVEL →';
+        }
+        setTimeout(() => {
+          if (levelWon && !inMenu) winBannerEl.classList.remove('hidden');
+        }, 420);
+      }
     }
   }
 
