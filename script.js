@@ -556,22 +556,62 @@
       ctx.strokeRect(w.x, w.y, w.w, w.h);
     }
 
-    // Light Beam
+    // Sunbeams (with animated directional flow & chevrons)
     for (const seg of beamSegments) {
-      ctx.strokeStyle = 'rgba(56, 249, 215, 0.32)';
-      ctx.lineWidth = 14;
+      const dx = seg.x2 - seg.x1;
+      const dy = seg.y2 - seg.y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const angle = Math.atan2(dy, dx);
+
+      // Outer golden-cyan sunbeam glow
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.28)';
+      ctx.lineWidth = 15;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#a8ffea';
+      // Inner bright core
+      ctx.strokeStyle = '#fff3b0';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
       ctx.lineTo(seg.x2, seg.y2);
       ctx.stroke();
+
+      // Animated directional photon pulses & chevrons moving along the beam
+      const spacing = 42;
+      const speed = 110;
+      const offset = (time * speed) % spacing;
+      ctx.save();
+      for (let d = offset; d < len - 6; d += spacing) {
+        const px = seg.x1 + (dx / len) * d;
+        const py = seg.y1 + (dy / len) * d;
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+
+        // Glowing photon dot
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Directional chevron (>)
+        ctx.strokeStyle = '#38f9d7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-5, -5);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-5, 5);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     // Mycelium Nodes
@@ -601,20 +641,25 @@
       ctx.fill();
     }
 
-    // Emitter
+    // Sunlight Source (Emitter)
     const em = state.emitter;
-    const emGrad = ctx.createRadialGradient(em.x, em.y, 4, em.x, em.y, 36);
-    emGrad.addColorStop(0, 'rgba(56, 249, 215, 0.95)');
-    emGrad.addColorStop(1, 'rgba(56, 249, 215, 0)');
+    const emPulse = 34 + Math.sin(time * 4) * 4;
+    const emGrad = ctx.createRadialGradient(em.x, em.y, 4, em.x, em.y, emPulse);
+    emGrad.addColorStop(0, 'rgba(255, 243, 176, 0.98)');
+    emGrad.addColorStop(0.5, 'rgba(255, 200, 87, 0.55)');
+    emGrad.addColorStop(1, 'rgba(255, 200, 87, 0)');
     ctx.fillStyle = emGrad;
     ctx.beginPath();
-    ctx.arc(em.x, em.y, 36, 0, Math.PI * 2);
+    ctx.arc(em.x, em.y, emPulse, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#38f9d7';
+    ctx.fillStyle = '#ffe066';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(em.x, em.y, 13, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
 
     // Mirrors
     state.mirrors.forEach((m, idx) => {
