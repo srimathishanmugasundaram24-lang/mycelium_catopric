@@ -67,20 +67,17 @@
   // receiver.angle = outward normal of the receiving surface (radians)
   const LEVELS = [
     {
-      name: 'Spore Awakening',
+      name: 'Spore Awakening (Tutorial)',
+      tutorialHint: 'TUTORIAL: Tilt the reflector (Click or A/D) to bounce sunlight UP into the Solar Receiver!',
       emitter: { x: 140, y: 310, angle: 0 },
       mirrors: [
-        { x: 500, y: 310, angle: Math.PI / 4 }
+        { x: 500, y: 310, angle: 0 }
       ],
       nodes: [
         { x: 500, y: 130, r: 24, angle: Math.PI / 2, color: '#ff66d9' } // Receiving face points DOWN
       ],
-      walls: [
-        { x: 670, y: 210, w: 42, h: 180 }
-      ],
-      sporeZones: [
-        { x: 500, y: 220, r: 28, period: 7.5, warnDur: 1.8, activeDur: 2.5, offset: 0 }
-      ]
+      walls: [],
+      sporeZones: []
     },
     {
       name: 'Prism Grove',
@@ -558,6 +555,24 @@
     ctx.translate(viewOffsetX, viewOffsetY);
     ctx.scale(viewScale, viewScale);
 
+    // Tutorial hint banner on canvas for Level 1
+    if (!inMenu && LEVELS[currentLevelIdx].tutorialHint) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 12, 40, 0.82)';
+      ctx.strokeStyle = '#38f9d7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(WORLD_W / 2 - 310, 32, 620, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff3b0';
+      ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(LEVELS[currentLevelIdx].tutorialHint, WORLD_W / 2, 54);
+      ctx.restore();
+    }
+
     drawFungalGrove();
 
     // Hyphae guide pathways connecting emitter -> reflectors -> receivers -> chutes
@@ -970,9 +985,12 @@
       energyAEl.textContent = `${Math.round(eA)}%`;
       energyBEl.textContent = `${Math.round(eB)}%`;
 
-      // Objective: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
+      // Objective:
+      // Level 1 (Tutorial): light the Solar Receiver
+      // Level 2+: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
       const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
-      const balanced = eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20;
+      const isTutorial = currentLevelIdx === 0;
+      const balanced = isTutorial || (eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20);
 
       if (allLit && balanced && !levelWon) {
         levelWon = true;
