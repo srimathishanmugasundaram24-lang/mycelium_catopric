@@ -661,7 +661,7 @@
     ctx.fill();
     ctx.stroke();
 
-    // Mirrors
+    // Parabolic Reflectors
     state.mirrors.forEach((m, idx) => {
       const hovered = !inMenu && idx === hoveredMirrorIdx;
       const selected = !inMenu && idx === selectedMirrorIdx;
@@ -673,21 +673,31 @@
         ctx.strokeStyle = selected ? 'rgba(56, 249, 215, 0.7)' : 'rgba(255, 183, 3, 0.55)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(0, 0, MIRROR_HALF_LEN + 7, 0, Math.PI * 2);
+        ctx.arc(0, 0, MIRROR_HALF_LEN + 8, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#241744';
+      // Parabolic dish curve
       ctx.strokeStyle = selected ? '#38f9d7' : (hovered ? '#ffb703' : '#4cc9f0');
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.roundRect(-MIRROR_HALF_LEN, -6, MIRROR_HALF_LEN * 2, 12, 5);
-      ctx.fill();
+      ctx.moveTo(-MIRROR_HALF_LEN, -6);
+      ctx.quadraticCurveTo(0, 10, MIRROR_HALF_LEN, -6);
       ctx.stroke();
 
+      // Inner reflective rim
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-MIRROR_HALF_LEN + 4, -4);
+      ctx.quadraticCurveTo(0, 8, MIRROR_HALF_LEN - 4, -4);
+      ctx.stroke();
+
+      // Center hyphae-mount pivot
       ctx.fillStyle = '#ffb703';
       ctx.beginPath();
-      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, 2, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
