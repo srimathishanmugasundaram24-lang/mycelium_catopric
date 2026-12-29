@@ -191,6 +191,13 @@ html, body {
   font-weight: 700;
 }
 
+#angle-readout {
+  font-size: 0.78rem;
+  color: #a8ffea;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
 .hud-right {
   pointer-events: auto;
   display: flex;

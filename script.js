@@ -6,6 +6,7 @@
   const hudEl = document.getElementById('hud');
   const instructionsEl = document.getElementById('instructions');
   const levelInfoEl = document.getElementById('level-info');
+  const angleReadoutEl = document.getElementById('angle-readout');
   const winBannerEl = document.getElementById('win-banner');
   const winSubtitleEl = document.getElementById('win-subtitle');
 
@@ -34,6 +35,7 @@
   let currentLevelIdx = 0;
   let state = null;
   let hoveredMirrorIdx = -1;
+  let selectedMirrorIdx = 0;
   let particles = [];
   let beamSegments = [];
   let levelWon = false;
@@ -123,9 +125,23 @@
       walls: def.walls.map(w => ({ ...w }))
     };
     levelWon = false;
+    selectedMirrorIdx = 0;
     winBannerEl.classList.add('hidden');
     levelInfoEl.textContent = `LEVEL ${currentLevelIdx + 1} • ${def.name}`;
+    updateAngleReadout();
     recomputeBeam();
+  }
+
+  function formatDeg(rad) {
+    let deg = Math.round((rad * 180) / Math.PI) % 360;
+    if (deg < 0) deg += 360;
+    return deg;
+  }
+
+  function updateAngleReadout() {
+    if (!state || !state.mirrors.length) return;
+    const m = state.mirrors[selectedMirrorIdx] || state.mirrors[0];
+    angleReadoutEl.textContent = `Reflector ${selectedMirrorIdx + 1}/${state.mirrors.length}: ${formatDeg(m.targetAngle)}°`;
   }
 
   function startGame(levelIdx) {
@@ -331,14 +347,23 @@
     canvas.style.cursor = hoveredMirrorIdx !== -1 ? 'pointer' : 'crosshair';
   });
 
+  function adjustMirrorAngle(idx, deltaRad) {
+    if (inMenu || levelWon || !state || !state.mirrors[idx]) return;
+    selectedMirrorIdx = idx;
+    const m = state.mirrors[idx];
+    m.targetAngle += deltaRad;
+    updateAngleReadout();
+    playTone(deltaRad > 0 ? 480 : 390, 0.06, 'sine', 0.05);
+    spawnSparkles(m.x, m.y, '#ffb703', 6);
+  }
+
   function rotateMirrorAt(clientX, clientY, dir) {
     if (inMenu || levelWon) return;
     const p = screenToWorld(clientX, clientY);
-    for (const m of state.mirrors) {
+    for (let i = 0; i < state.mirrors.length; i++) {
+      const m = state.mirrors[i];
       if (Math.hypot(p.x - m.x, p.y - m.y) <= MIRROR_HALF_LEN + 12) {
-        m.targetAngle += dir * (Math.PI / 4);
-        playTone(dir > 0 ? 480 : 390, 0.08, 'sine', 0.06);
-        spawnSparkles(m.x, m.y, '#ffb703', 8);
+        adjustMirrorAngle(i, dir * (Math.PI / 4));
         break;
       }
     }
@@ -353,9 +378,33 @@
     rotateMirrorAt(e.clientX, e.clientY, -1);
   });
 
+  canvas.addEventListener('wheel', (e) => {
+    if (inMenu || levelWon) return;
+    e.preventDefault();
+    const idx = hoveredMirrorIdx !== -1 ? hoveredMirrorIdx : selectedMirrorIdx;
+    const step = (e.deltaY > 0 ? 1 : -1) * (Math.PI / 36); // 5 deg
+    adjustMirrorAngle(idx, step);
+  }, { passive: false });
+
   window.addEventListener('keydown', (e) => {
-    if (!inMenu && (e.key === 'r' || e.key === 'R')) {
+    if (inMenu) return;
+    if (e.key === 'r' || e.key === 'R') {
       loadLevel(currentLevelIdx);
+      return;
+    }
+    if (levelWon) return;
+
+    const step = (e.shiftKey ? 15 : 5) * (Math.PI / 180);
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'q' || e.key === 'Q') {
+      e.preventDefault();
+      adjustMirrorAngle(selectedMirrorIdx, -step);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      adjustMirrorAngle(selectedMirrorIdx, step);
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      selectedMirrorIdx = (selectedMirrorIdx + 1) % state.mirrors.length;
+      updateAngleReadout();
     }
   });
 
@@ -570,12 +619,13 @@
     // Mirrors
     state.mirrors.forEach((m, idx) => {
       const hovered = !inMenu && idx === hoveredMirrorIdx;
+      const selected = !inMenu && idx === selectedMirrorIdx;
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.rotate(m.angle);
 
-      if (hovered) {
-        ctx.strokeStyle = 'rgba(255, 183, 3, 0.55)';
+      if (hovered || selected) {
+        ctx.strokeStyle = selected ? 'rgba(56, 249, 215, 0.7)' : 'rgba(255, 183, 3, 0.55)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(0, 0, MIRROR_HALF_LEN + 7, 0, Math.PI * 2);
@@ -583,7 +633,7 @@
       }
 
       ctx.fillStyle = '#241744';
-      ctx.strokeStyle = hovered ? '#ffb703' : '#4cc9f0';
+      ctx.strokeStyle = selected ? '#38f9d7' : (hovered ? '#ffb703' : '#4cc9f0');
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.roundRect(-MIRROR_HALF_LEN, -6, MIRROR_HALF_LEN * 2, 12, 5);
@@ -596,6 +646,13 @@
       ctx.fill();
 
       ctx.restore();
+
+      if (!inMenu && (selected || hovered)) {
+        ctx.fillStyle = '#a8ffea';
+        ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${formatDeg(m.angle)}°`, m.x, m.y - MIRROR_HALF_LEN - 14);
+      }
     });
 
     // Sparkles
