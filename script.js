@@ -541,6 +541,48 @@
 
     drawFungalGrove();
 
+    // Hyphae guide pathways connecting emitter -> reflectors -> receivers -> chutes
+    if (!inMenu && state) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 249, 215, 0.22)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -time * 18;
+
+      const pts = [
+        { x: state.emitter.x, y: state.emitter.y },
+        ...state.mirrors.map(m => ({ x: m.x, y: m.y }))
+      ];
+
+      // Connect emitter through reflector positions
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+
+      // Branch hyphae pathways from reflectors to receivers and output chutes
+      const lastMirror = state.mirrors[state.mirrors.length - 1];
+      if (lastMirror) {
+        for (const n of state.nodes) {
+          ctx.beginPath();
+          ctx.moveTo(lastMirror.x, lastMirror.y);
+          ctx.lineTo(n.x, n.y);
+          ctx.stroke();
+        }
+        if (state.chutes) {
+          for (const c of state.chutes) {
+            ctx.beginPath();
+            ctx.moveTo(lastMirror.x, lastMirror.y);
+            ctx.lineTo(c.x, c.y + c.h / 2);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     // Ambient colorful spores
     for (const s of ambientSpores) {
       s.x += s.vx * dt;
