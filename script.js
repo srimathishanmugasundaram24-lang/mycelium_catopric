@@ -118,7 +118,7 @@
     const def = LEVELS[currentLevelIdx];
     state = {
       emitter: { ...def.emitter },
-      mirrors: def.mirrors.map(m => ({ ...m })),
+      mirrors: def.mirrors.map(m => ({ ...m, targetAngle: m.angle })),
       nodes: def.nodes.map(n => ({ ...n, lit: false, bloom: 0 })),
       walls: def.walls.map(w => ({ ...w }))
     };
@@ -336,10 +336,9 @@
     const p = screenToWorld(clientX, clientY);
     for (const m of state.mirrors) {
       if (Math.hypot(p.x - m.x, p.y - m.y) <= MIRROR_HALF_LEN + 12) {
-        m.angle += dir * (Math.PI / 4);
+        m.targetAngle += dir * (Math.PI / 4);
         playTone(dir > 0 ? 480 : 390, 0.08, 'sine', 0.06);
         spawnSparkles(m.x, m.y, '#ffb703', 8);
-        recomputeBeam();
         break;
       }
     }
@@ -620,11 +619,28 @@
     ctx.restore();
   }
 
+  function update(dt) {
+    let mirrorsMoving = false;
+    for (const m of state.mirrors) {
+      const diff = m.targetAngle - m.angle;
+      if (Math.abs(diff) > 0.001) {
+        m.angle += diff * Math.min(1, dt * 16);
+        mirrorsMoving = true;
+      } else {
+        m.angle = m.targetAngle;
+      }
+    }
+    if (mirrorsMoving) {
+      recomputeBeam();
+    }
+  }
+
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     time += dt;
+    update(dt);
     drawWorld(dt);
     requestAnimationFrame(loop);
   }
