@@ -985,12 +985,9 @@
       energyAEl.textContent = `${Math.round(eA)}%`;
       energyBEl.textContent = `${Math.round(eB)}%`;
 
-      // Objective:
-      // Level 1 (Tutorial): light the Solar Receiver
-      // Level 2+: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
+      // Objective: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
       const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
-      const isTutorial = currentLevelIdx === 0;
-      const balanced = isTutorial || (eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20);
+      const balanced = eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20;
 
       if (allLit && balanced && !levelWon) {
         levelWon = true;
