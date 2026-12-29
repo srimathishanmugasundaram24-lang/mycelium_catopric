@@ -222,6 +222,27 @@ html, body {
   color: #ff66d9;
 }
 
+.timer-badge {
+  border-color: #ffb703;
+  color: #ffb703;
+}
+
+.supply-badge {
+  border-color: #9ef01a;
+  color: #9ef01a;
+}
+
+.score-badge {
+  border-color: #4cc9f0;
+  color: #4cc9f0;
+}
+
+.timer-badge.urgent {
+  border-color: #ff3366;
+  color: #ff3366;
+  box-shadow: 0 0 12px rgba(255, 51, 102, 0.5);
+}
+
 .hud-right {
   pointer-events: auto;
   display: flex;

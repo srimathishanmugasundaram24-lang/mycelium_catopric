@@ -9,6 +9,10 @@
   const angleReadoutEl = document.getElementById('angle-readout');
   const energyAEl = document.getElementById('energy-a');
   const energyBEl = document.getElementById('energy-b');
+  const energySupplyEl = document.getElementById('energy-supply');
+  const timerReadoutEl = document.getElementById('timer-readout');
+  const scoreReadoutEl = document.getElementById('score-readout');
+  const timerBadgeEl = timerReadoutEl.parentElement;
   const winBannerEl = document.getElementById('win-banner');
   const winSubtitleEl = document.getElementById('win-subtitle');
 
@@ -41,6 +45,9 @@
   let particles = [];
   let beamSegments = [];
   let levelWon = false;
+  let levelLost = false;
+  let timeRemaining = 60;
+  let score = 0;
   let time = 0;
 
   function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08) {
@@ -137,11 +144,29 @@
       ]
     };
     levelWon = false;
+    levelLost = false;
+    timeRemaining = currentLevelIdx === 0 ? 60 : 75;
+    timerReadoutEl.textContent = `${Math.ceil(timeRemaining)}s`;
+    timerBadgeEl.classList.remove('urgent');
     selectedMirrorIdx = 0;
     winBannerEl.classList.add('hidden');
     levelInfoEl.textContent = `LEVEL ${currentLevelIdx + 1} • ${def.name}`;
     updateAngleReadout();
     recomputeBeam();
+    updateHUD();
+  }
+
+  function updateHUD() {
+    if (!state || !state.chutes) return;
+    const eA = state.chutes[0].energy;
+    const eB = state.chutes[1].energy;
+    const supply = (eA + eB) / 2;
+    energyAEl.textContent = `${Math.round(eA)}%`;
+    energyBEl.textContent = `${Math.round(eB)}%`;
+    energySupplyEl.textContent = `${Math.round(supply)}%`;
+    timerReadoutEl.textContent = `${Math.ceil(timeRemaining)}s`;
+    timerBadgeEl.classList.toggle('urgent', timeRemaining <= 12);
+    scoreReadoutEl.textContent = `${Math.floor(score)}`;
   }
 
   function formatDeg(rad) {
@@ -448,7 +473,13 @@
   btnMenu.addEventListener('click', showMenu);
   btnWinMenu.addEventListener('click', showMenu);
   btnReset.addEventListener('click', () => loadLevel(currentLevelIdx));
-  btnContinue.addEventListener('click', () => loadLevel(currentLevelIdx + 1));
+  btnContinue.addEventListener('click', () => {
+    if (levelLost) {
+      loadLevel(currentLevelIdx);
+    } else {
+      loadLevel(currentLevelIdx + 1);
+    }
+  });
   btnSound.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
     btnSound.textContent = soundEnabled ? '🔊' : '🔇';
@@ -888,9 +919,10 @@
           ctx.fill();
 
           ctx.fillStyle = '#ffb703';
-          ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
+          ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('⚠', sz.x, sz.y + 5);
+          const secsLeft = Math.max(0.1, sz.warnDur * (1 - sz.warnProgress)).toFixed(1);
+          ctx.fillText(`⚠ ${secsLeft}s`, sz.x, sz.y + 4);
         } else {
           ctx.strokeStyle = 'rgba(155, 93, 229, 0.35)';
           ctx.lineWidth = 2;
@@ -974,21 +1006,42 @@
 
     // Update competing output chute energy throughput
     if (!inMenu && state.chutes) {
+      const isLevel2 = currentLevelIdx === 1;
+      const drainRate = isLevel2 ? 14 : 8;
       for (const c of state.chutes) {
         if (c.active) {
           c.energy = Math.min(100, c.energy + dt * 28);
         } else {
-          c.energy = Math.max(0, c.energy - dt * 8);
+          c.energy = Math.max(0, c.energy - dt * drainRate);
         }
       }
       const eA = state.chutes[0].energy;
       const eB = state.chutes[1].energy;
-      energyAEl.textContent = `${Math.round(eA)}%`;
-      energyBEl.textContent = `${Math.round(eB)}%`;
 
-      // Objective: all Solar Receivers lit AND balanced energy throughput (both >= 40% and within 20%)
+      // Accumulate score when chutes receive energy
+      if (!levelWon && !levelLost && (state.chutes[0].active || state.chutes[1].active)) {
+        score += dt * 15;
+      }
+
+      // Countdown timer
+      if (!levelWon && !levelLost) {
+        timeRemaining = Math.max(0, timeRemaining - dt);
+        updateHUD();
+
+        if (timeRemaining <= 0) {
+          levelLost = true;
+          playTone(220, 0.25, 'sawtooth', 0.08);
+          winSubtitleEl.textContent = 'Time expired before the fungal network was balanced!';
+          btnContinue.textContent = 'RETRY LEVEL ↺';
+          winBannerEl.classList.remove('hidden');
+          return;
+        }
+      }
+      // Level 2 requires tighter balance (both >= 55% and within 15%)
       const allLit = state.nodes.length > 0 && state.nodes.every(n => n.lit);
-      const balanced = eA >= 40 && eB >= 40 && Math.abs(eA - eB) <= 20;
+      const minEnergy = isLevel2 ? 55 : 40;
+      const maxDiff = isLevel2 ? 15 : 20;
+      const balanced = eA >= minEnergy && eB >= minEnergy && Math.abs(eA - eB) <= maxDiff;
 
       if (allLit && balanced && !levelWon) {
         levelWon = true;
